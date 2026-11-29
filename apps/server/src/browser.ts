@@ -77,6 +77,11 @@ export function ensureBrowser(): Promise<void> {
     if (await running()) return;
     if (!existsSync(CHROME)) throw new Error(`Chromium non trovato in ${CHROME}`);
     mkdirSync(PROFILE, { recursive: true, mode: 0o700 });
+    // Nessun Chromium risponde: i blocchi del profilo sono rimasti da una chiusura brusca (crash,
+    // riavvio del container con un altro hostname) e farebbero uscire Chromium senza errori
+    for (const f of ['SingletonLock', 'SingletonSocket', 'SingletonCookie']) {
+      rmSync(join(PROFILE, f), { force: true });
+    }
     const child = spawn(
       'setsid',
       [
