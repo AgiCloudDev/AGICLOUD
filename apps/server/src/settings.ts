@@ -309,26 +309,22 @@ export class Settings {
       case 'opencode': {
         const version = await run(AGENTS.opencode.command, ['--version'], env);
         if (version === null) return { installed: false, version: null, login: { state: 'unknown', detail: 'opencode non installato' } };
-        const out = stripAnsi((await run(AGENTS.opencode.command, ['auth', 'list'], env)) ?? '');
-        const n = Number(/(\d+)\s+credentials?/.exec(out)?.[1] ?? 0);
+        const out = (await run(AGENTS.opencode.command, ['auth', 'list'], env)) ?? '';
         return {
           installed: true,
           version: firstLine(version),
           // Senza credenziali OpenCode usa comunque i suoi modelli gratuiti
-          login: n > 0 ? { state: 'ok', detail: `${n} provider collegati` } : { state: 'missing', detail: 'Nessun provider: solo modelli gratuiti' },
+          login: parseOpencodeLogin(out),
         };
       }
       case 'codex': {
         const version = await run('codex', ['--version'], env);
         if (version === null) return { installed: false, version: null, login: { state: 'unknown', detail: 'codex non installato' } };
         const out = (await run('codex', ['login', 'status'], env)) ?? '';
-        const logged = /logged in/i.test(out);
         return {
           installed: true,
           version: firstLine(version),
-          login: logged
-            ? { state: 'ok', detail: /api key/i.test(out) ? 'Chiave API' : 'Account ChatGPT' }
-            : { state: 'missing', detail: 'Non collegato' },
+          login: parseCodexLogin(out),
         };
       }
       case 'cursor': {
@@ -382,4 +378,25 @@ function firstLine(s: string): string {
 
 function stripAnsi(s: string): string {
   return s.replace(/\x1b\[[0-9;]*m/g, '');
+}
+
+/** Interpreta l'output di `opencode auth list` (vecchio formato "N credentials" e v2+ righe con "stored"/"env") */
+export function parseOpencodeLogin(raw: string): LoginStatus {
+  const out = stripAnsi(raw);
+  const legacy = /(\d+)\s+credentials?/i.exec(out);
+  const n = legacy
+    ? Number(legacy[1])
+    : out.split('\n').filter((line) => /\S+\s+(?:stored|env)\s*$/i.test(line)).length;
+  return n > 0
+    ? { state: 'ok', detail: n === 1 ? '1 provider collegato' : `${n} provider collegati` }
+    : { state: 'missing', detail: 'Nessun provider: solo modelli gratuiti' };
+}
+
+/** Interpreta l'output di `codex login status` (ChatGPT OAuth, "Logged in using an API key", o "API key configured - ...") */
+export function parseCodexLogin(raw: string): LoginStatus {
+  const out = stripAnsi(raw);
+  const logged = !/not logged in/i.test(out) && /logged in|api key configured/i.test(out);
+  return logged
+    ? { state: 'ok', detail: /api key/i.test(out) ? 'Chiave API' : 'Account ChatGPT' }
+    : { state: 'missing', detail: 'Non collegato' };
 }
