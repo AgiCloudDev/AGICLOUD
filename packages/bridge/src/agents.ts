@@ -62,10 +62,8 @@ export const AGENTS: Record<string, AgentSpec> = {
     label: 'Claude Code',
     // Adattatore ufficiale ACP sopra il Claude Agent SDK (usa il login di `claude`)
     command: 'npx',
-    args: ['-y', '@agentclientprotocol/claude-agent-acp@0.102.0'],
+    args: ['-y', '@agentclientprotocol/claude-agent-acp@0.120.1'],
     native: false,
-    // L'elenco che arriva dall'account puo' restare indietro: i modelli nuovi si scelgono comunque per id
-    extraModels: [{ value: 'claude-fable-5-2', name: 'Fable 5.2', description: 'Claude Fable 5.2' }],
     // Con una chiave API nell'ambiente Claude Code fatturerebbe sull'API invece dell'abbonamento
     // Variabili di una sessione Claude Code "madre": il Claude della chat deve partire come uno normale
     envBlock: ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_SESSION_ATTENDED', 'CLAUDE_CODE_EXECPATH'],
@@ -96,7 +94,7 @@ AGENTS.codex = {
   id: 'codex',
   label: 'Codex',
   command: 'npx',
-  args: ['-y', '@agentclientprotocol/codex-acp@2.2.2'],
+  args: ['-y', '@agentclientprotocol/codex-acp@2.18.0'],
   native: false,
   note: 'Usa il tuo account ChatGPT (con una chiave API si paga a consumo)',
 };

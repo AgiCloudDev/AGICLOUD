@@ -9,9 +9,10 @@ test('OpenCode: errore del fornitore riconosciuto nel log', () => {
   assert.equal(opencodeStderrError('timestamp=x level=INFO message=loop'), undefined);
 });
 
-test('Claude: i modelli extra si aggiungono una volta sola', () => {
+test('Modelli extra: si aggiungono una volta sola', () => {
+  const agent = { ...AGENTS.claude, extraModels: [{ value: 'claude-fable-5-2', name: 'Fable 5.2' }] };
   const opts = [{ id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: 'opus', options: [{ value: 'opus', name: 'Opus' }] }] as any;
-  const once = withExtraModels(opts, AGENTS.claude) as any;
+  const once = withExtraModels(opts, agent) as any;
   assert.ok(once[0].options.some((o: any) => o.value === 'claude-fable-5-2'));
-  assert.equal((withExtraModels(once, AGENTS.claude) as any)[0].options.length, once[0].options.length);
+  assert.equal((withExtraModels(once, agent) as any)[0].options.length, once[0].options.length);
 });
