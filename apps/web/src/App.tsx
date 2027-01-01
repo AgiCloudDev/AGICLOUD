@@ -17,7 +17,7 @@ import { NotebookSection } from './NotebookSection';
 import { PluginFrame } from './PluginFrame';
 import { SetupDone } from './Login';
 import { Icon, isIconName, type IconName } from './icons';
-import { useT } from './i18n';
+import { fmtDateTime, fmtNumber, useT } from './i18n';
 
 type Auth = 'checking' | 'ok' | 'needed';
 type Section = 'chat' | 'terminal' | 'files' | 'design' | 'pii' | 'browser' | 'verdict' | 'video' | 'notebook' | 'plugin' | 'settings';
@@ -108,6 +108,7 @@ export function App() {
   const t = useT();
   const [auth, setAuth] = useState<Auth>('checking');
   const [authError, setAuthError] = useState<string>();
+  const [showAllChats, setShowAllChats] = useState(false);
   const [agents, setAgents] = useState<AgentInfo[]>([]);
   const [plugins, setPlugins] = useState<PluginInfo[]>([]);
   const pluginOn = (id: string) => plugins.some((p) => p.id === id && p.enabled);
@@ -348,6 +349,8 @@ export function App() {
   // Le sessioni di design stanno nella sezione Design, le altre in Chat
   const designThreads = threads.filter((t) => t.design);
   const chatThreads = threads.filter((t) => !t.design && !t.browser);
+  // Home: solo conversazioni principali (i thread affidati stanno sotto il loro capo, nell'elenco completo)
+  const recentThreads = chatThreads.filter((t) => !t.archived && !t.parentId);
   const browserSection = (popup: boolean) => (
     <BrowserSection
       popup={popup}
@@ -756,17 +759,43 @@ export function App() {
               </div>
               {chatThreads.length > 0 && (
                 <div className="dash-section">
-                  <h2 className="mini-title" id="dash-chat-recent">{t('app.dashboardRecenti')}</h2>
-                  <ul className="dash-list" aria-labelledby="dash-chat-recent">
-                    {chatThreads.slice(0, 5).map((th) => (
-                      <li key={th.id}>
-                        <button type="button" className="thread-btn" onClick={() => go({ section: 'chat', id: th.id })}>
-                          <span className="thread-title">{th.title}</span>
-                          <span className="thread-meta">{agentLabel(th.agentId)}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="dash-recent-head">
+                    <h2 className="mini-title" id="dash-chat-recent">{t('app.dashboardRecenti')}</h2>
+                    <button
+                      type="button"
+                      className="btn small-btn"
+                      aria-expanded={showAllChats}
+                      aria-controls="dash-chat-list"
+                      onClick={() => setShowAllChats((v) => !v)}
+                    >
+                      {showAllChats ? t('app.mostraMeno') : t('app.mostraTutte', { n: fmtNumber(chatThreads.length) })}
+                    </button>
+                  </div>
+                  <div id="dash-chat-list">
+                    {showAllChats ? (
+                      <ThreadList
+                        threads={chatThreads}
+                        activeId={null}
+                        agentLabel={agentLabel}
+                        onSelect={(tid) => go({ section: 'chat', id: tid })}
+                        onChanged={(t) => setThreads((ts) => ts.map((x) => (x.id === t.id ? t : x)))}
+                        onDelete={(tid) => void removeThread(tid)}
+                      />
+                    ) : (
+                      <ul className="dash-list" aria-labelledby="dash-chat-recent">
+                        {recentThreads.slice(0, 5).map((th) => (
+                          <li key={th.id}>
+                            <button type="button" className="thread-btn" onClick={() => go({ section: 'chat', id: th.id })}>
+                              <span className="thread-title">{th.title}</span>
+                              <span className="thread-meta">
+                                {agentLabel(th.agentId)} · {th.project} · {fmtDateTime(th.updatedAt, { day: 'numeric', month: 'short', year: 'numeric' })}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 </div>
               )}
               <div className="dash-section">

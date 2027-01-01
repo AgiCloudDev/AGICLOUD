@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { api, type SearchHit, type ThreadSummary } from './api';
 import { Icon } from './icons';
-import { fmtNumber, t, useT } from './i18n';
+import { fmtDateTime, fmtNumber, t, useT } from './i18n';
 
 /** Stato di un thread affidato dal capo (tradotto; da chiamare al momento dell'uso) */
 export function childStateText(s: NonNullable<ThreadSummary['childState']>): string {
@@ -297,7 +297,7 @@ function ThreadRow({
           {t.title}
         </span>
         <span className="thread-meta">
-          {meta} · {t.project}
+          {meta} · {t.project} · {fmtDateTime(t.updatedAt, { day: 'numeric', month: 'short', year: 'numeric' })}
           {t.status === 'running' && !t.parentId && <span className="thread-running"> {tr('threadlist.alLavoro')}</span>}
         </span>
         {snippet && <span className="thread-snippet">{snippet}</span>}

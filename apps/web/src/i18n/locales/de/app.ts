@@ -52,6 +52,8 @@ export default {
   navSezioni: "Bereiche",
   navPrincipale: "Navigation",
   dashboardRecenti: "Aktuelle Unterhaltungen",
+  mostraTutte: "Alle anzeigen ({n})",
+  mostraMeno: "Weniger anzeigen",
   dashboardPrompt: "Fertige Prompts",
   dashboardAvvia: "Starten",
   starterFunzionalita: "Neue Funktion",

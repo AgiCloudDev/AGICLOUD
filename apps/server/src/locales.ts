@@ -69,6 +69,8 @@ export const ERRORS: ReadonlyArray<readonly [string, string, string, string, str
   ["Plugin sconosciuto: {1}", "Unknown plugin: {1}", "Unbekanntes Plugin: {1}", "Neznámý plugin: {1}", "Неизвестный плагин: {1}"],
   ["Il plugin {1} non e' attivo", "The {1} plugin is not active", "Das Plugin {1} ist nicht aktiv", "Plugin {1} není aktivní", "Плагин {1} не включён"],
   ["Non incluso nel tuo piano", "Not included in your plan", "Nicht in deinem Tarif enthalten", "Není součástí tvého tarifu", "Не входит в ваш тариф"],
+  ["Conversazione non eliminata: la copia tenuta dall'agente e' ancora sul disco ({1})", "Conversation not deleted: the agent's own copy is still on disk ({1})", "Unterhaltung nicht gelöscht: Die Kopie des Agenten liegt noch auf der Festplatte ({1})", "Konverzace nebyla smazána: kopie agenta je stále na disku ({1})", "Диалог не удалён: копия агента всё ещё на диске ({1})"],
+  ["notesProjects deve essere un elenco di percorsi", "notesProjects must be a list of paths", "notesProjects muss eine Liste von Pfaden sein", "notesProjects musí být seznam cest", "notesProjects должен быть списком путей"],
   ["Cartella inesistente: {1}", "Folder does not exist: {1}", "Ordner existiert nicht: {1}", "Složka neexistuje: {1}", "Папка не существует: {1}"],
   ["Cartella fuori dalle radici consentite: {1}", "Folder outside the allowed roots: {1}", "Ordner außerhalb der erlaubten Wurzelordner: {1}", "Složka mimo povolené kořeny: {1}", "Папка вне разрешённых корней: {1}"],
   ["Non e' una cartella: {1}", "Not a folder: {1}", "Kein Ordner: {1}", "Není to složka: {1}", "Это не папка: {1}"],

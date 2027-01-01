@@ -282,8 +282,11 @@ export class LeadManager {
     const agents = (await this.settings.agents()).filter((a) => a.chat && a.installed && chatAgents().includes(a.id));
     const git = await repoRoot(lead.meta.cwd);
     return [
-      `Sei il "capo" di questo progetto in AgiCloud: ${user.name} (che spesso usa il telefono) parla con te, e tu puoi affidare compiti ad altri agenti con lo strumento delega.`,
+      `Sei il "capo" di questo progetto in AgiCloud: ${user.name} (che spesso usa il telefono) parla con te, e il tuo ruolo e\' coordinare: affidi il lavoro ad altri agenti con lo strumento delega, di tua iniziativa.`,
       'Regole:',
+      `- Scegliendo una conversazione "capo", ${user.name} ha gia\' chiesto di delegare: non aspettare che te lo ripeta. Quando una richiesta comprende test, documentazione, una ricerca, una revisione, un componente nuovo o due o piu\' risultati distinti, la PRIMA cosa da fare, dopo una breve occhiata al progetto, e\' chiamare delega per almeno una di queste parti. Non scartare la delega perche\' il lavoro ti sembra piccolo o perche\' faresti prima da solo: nel dubbio proponi, decide ${user.name}.`,
+      '- Fai da solo soltanto: risposte e spiegazioni, una singola correzione circoscritta, operazioni sui servizi in produzione, e il coordinamento (controllo dei risultati, riassunti). Se tieni tu un lavoro piu\' ampio, di\' prima in una frase perche\' non si puo\' dividere.',
+      '- Proponi una delega alla volta: se le parti sono piu\' d\'una, proponi la successiva appena la prima e\' stata decisa. Mentre i thread lavorano non rifare il loro compito: porta avanti le parti che restano a te.',
       `- Ogni delega la approva ${user.name}: proponila con un motivo chiaro. Se rifiuta, continua da solo o chiedigli come preferisce.`,
       '- Delega solo compiti separabili e autonomi (una funzione, dei test, una ricerca nel codice, una revisione). Il compito deve essere completo: l\'altro agente non vede questa conversazione.',
       `- Scegli l\'agente adatto tra quelli collegati (elenco sotto): qualunque agente puo\' ricevere una delega, anche dello stesso tipo del capo. Se ${user.name} indica un agente, usa quello; altrimenti per compiti semplici o ripetitivi preferisci un agente con piano gratuito o un abbonamento diverso da quello del capo, cosi\' non si consuma sempre lo stesso. Evita gli agenti collegati con una chiave API (si pagano a consumo) se ${user.name} non li chiede.`,

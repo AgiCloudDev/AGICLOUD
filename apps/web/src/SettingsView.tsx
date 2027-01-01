@@ -65,6 +65,12 @@ export function SettingsView({
     setRefreshing(true);
     setError('');
     try {
+      // Prima apertura: le schede appaiono subito, lo stato arriva con il controllo completo
+      if (!refresh) {
+        const q = await api.settingsQuick();
+        setAgents(q.agents);
+        setGeneral(q.general);
+      }
       const s = await api.settings(refresh);
       setAgents(s.agents);
       setGeneral(s.general);
@@ -275,9 +281,9 @@ function AgentCard({
     <article className="agent-card" aria-labelledby={`${id}-name`}>
       <div className="agent-card-head">
         <h3 id={`${id}-name`}>{agent.label}</h3>
-        <p className={`badge badge-${loginState}`}>
+        <p className={`badge badge-${agent.checking ? 'checking' : loginState}`}>
           <span className="status-dot" aria-hidden="true" />
-          {agent.installed ? getLoginText(t)[agent.login.state] : t('impostazioni.nonInstallato')}
+          {agent.checking ? t('impostazioni.controllo') : agent.installed ? getLoginText(t)[agent.login.state] : t('impostazioni.nonInstallato')}
         </p>
       </div>
       <p className="agent-detail">
@@ -301,11 +307,11 @@ function AgentCard({
       {agent.loginCommand && agent.installed && !guided && (
         <div className="agent-actions">
           {agent.guidedLogin && (
-            <button ref={loginBtn} type="button" className={`btn small-btn${agent.login.state === 'ok' ? '' : ' primary'}`} onClick={() => setGuided(true)}>
+            <button ref={loginBtn} type="button" className={`btn small-btn${agent.login.state === 'ok' ? '' : ' primary'}`} disabled={agent.checking} onClick={() => setGuided(true)}>
               <span>{agent.login.state === 'ok' ? t('impostazioni.accediDiNuovo') : t('impostazioni.accedi')}</span>
             </button>
           )}
-          <button type="button" className="btn small-btn" onClick={() => void login()}>
+          <button type="button" className="btn small-btn" disabled={agent.checking} onClick={() => void login()}>
             <Icon name="terminal" />
             <span>{agent.guidedLogin ? t('impostazioni.dalTerminale') : agent.login.state === 'ok' ? t('impostazioni.gestisciLogin') : t('impostazioni.accedi')}</span>
           </button>
@@ -542,6 +548,8 @@ function GeneralForm({ general, onSaved }: { general: GeneralSettings; onSaved: 
   const id = useId();
   const [roots, setRoots] = useState(general.projectRoots.join('\n'));
   const [idle, setIdle] = useState(String(general.idleMinutes));
+  const [noteProjects, setNoteProjects] = useState((general.notesProjects ?? []).join('\n'));
+  const [noteDir, setNoteDir] = useState(general.notesDir ?? '');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
@@ -553,9 +561,13 @@ function GeneralForm({ general, onSaved }: { general: GeneralSettings; onSaved: 
       const g = await api.saveGeneral({
         projectRoots: roots.split('\n').map((r) => r.trim()).filter(Boolean),
         idleMinutes: Number(idle),
+        notesProjects: noteProjects.split('\n').map((r) => r.trim()).filter(Boolean),
+        notesDir: noteDir.trim(),
       });
       onSaved(g);
       setRoots(g.projectRoots.join('\n'));
+      setNoteProjects((g.notesProjects ?? []).join('\n'));
+      setNoteDir(g.notesDir ?? '');
       setMsg(t('impostazioni.impostazioniSalvate'));
     } catch (error) {
       setErr(error instanceof Error ? error.message : String(error));
@@ -597,6 +609,23 @@ function GeneralForm({ general, onSaved }: { general: GeneralSettings; onSaved: 
         <p id={`${id}-idle-hint`} className="hint">
           {t('impostazioni.pausaHint')}
         </p>
+
+        <label htmlFor={`${id}-notes`}>{t('impostazioni.noteProgetti')}</label>
+        <textarea
+          id={`${id}-notes`}
+          className="mono-input"
+          rows={2}
+          value={noteProjects}
+          onChange={(e) => setNoteProjects(e.target.value)}
+          aria-describedby={`${id}-notes-hint`}
+          spellCheck={false}
+        />
+        <p id={`${id}-notes-hint`} className="hint">
+          {t('impostazioni.noteProgettiHint')}
+        </p>
+
+        <label htmlFor={`${id}-notes-dir`}>{t('impostazioni.noteCartella')}</label>
+        <input id={`${id}-notes-dir`} className="mono-input" value={noteDir} onChange={(e) => setNoteDir(e.target.value)} spellCheck={false} />
 
         {err && (
           <p className="form-error" role="alert">

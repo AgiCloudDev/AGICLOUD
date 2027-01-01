@@ -166,6 +166,8 @@ export interface AgentStatus {
   chat: boolean;
   note?: string;
   installed: boolean;
+  /** Stato non ancora controllato (risposta veloce): arriva con la richiesta completa */
+  checking?: boolean;
   version: string | null;
   login: { state: 'ok' | 'missing' | 'unknown'; detail: string };
   loginCommand: string | null;
@@ -181,6 +183,10 @@ export interface AgentStatus {
 export interface GeneralSettings {
   projectRoots: string[];
   idleMinutes: number;
+  /** Cartelle con le note automatiche attive */
+  notesProjects?: string[];
+  /** Dove si salvano le note */
+  notesDir?: string;
 }
 
 export interface FileEntry {
@@ -606,6 +612,7 @@ export const api = {
   threadChanges: (id: string) => request<WorktreeChanges>('GET', `/threads/${id}/changes`),
   mergeThread: (id: string) => request<{ commit: string }>('POST', `/threads/${id}/merge`),
   discardThread: (id: string) => request<void>('POST', `/threads/${id}/discard`),
+  settingsQuick: () => request<{ general: GeneralSettings; agents: AgentStatus[] }>('GET', '/settings?quick=1'),
   settings: (refresh = false) =>
     request<{ general: GeneralSettings; agents: AgentStatus[] }>('GET', `/settings${refresh ? '?refresh=1' : ''}`),
   saveGeneral: (g: Partial<GeneralSettings>) => request<GeneralSettings>('POST', '/settings/general', g),

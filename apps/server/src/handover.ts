@@ -114,7 +114,7 @@ function guessReset(message: string): number | null {
 
 type Ev = BaseEvent & Record<string, any>;
 
-function messages(events: BaseEvent[]): { role: string; text: string; auto: boolean }[] {
+export function messages(events: BaseEvent[]): { role: string; text: string; auto: boolean }[] {
   const out = new Map<string, { role: string; text: string; auto: boolean }>();
   for (const e of events as Ev[]) {
     if (e.type === EventType.TEXT_MESSAGE_START) out.set(e.messageId, { role: e.role ?? 'assistant', text: '', auto: false });

@@ -31,7 +31,7 @@ export default async function ({ page }) {
   await shot('login');
   await page.type('input[type=password]', '${process.env.TOKEN || 'prova-locale-123'}');
   await page.keyboard.press('Enter');
-  await page.waitForSelector('.welcome');
+  await page.waitForSelector('.dash');
   out.steps.push('login ok');
   await runAxe('welcome');
   await shot('welcome');
@@ -171,11 +171,25 @@ export default async function ({ page }) {
   await runAxe('thread-archived');
   out.steps.push('conversazioni organizzate');
 
+  // Home: elenco completo delle conversazioni
+  await page.setViewport({ width: 1366, height: 860 });
+  await page.goto(BASE + '#', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[aria-controls="dash-chat-list"]', { timeout: 10000 });
+  await page.click('[aria-controls="dash-chat-list"]');
+  await page.waitForSelector('#dash-chat-list .thread-search input', { timeout: 5000 });
+  if (await page.$eval('#dash-chat-list ul[hidden]', (e) => getComputedStyle(e).display) !== 'none') throw new Error('archiviate chiuse ma visibili');
+  await shot('home-all-chats');
+  await runAxe('home-all-chats');
+  out.steps.push('home: tutte le conversazioni');
+
   // Impostazioni
   await page.setViewport({ width: 1366, height: 860 });
   await page.goto(BASE + '#/settings', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.agent-card', { timeout: 30000 });
   await page.waitForFunction(() => [...document.querySelectorAll('.agent-card h3')].some((h) => h.textContent.startsWith('Demo')), { timeout: 30000 });
+  out.settingsFirstBadges = await page.$$eval('.agent-card .badge', (b) => b.map((e) => e.textContent));
+  // Le schede appaiono subito con "Controllo…": si aspetta lo stato vero
+  await page.waitForFunction(() => !document.querySelector('.badge-checking'), { timeout: 30000 });
   out.settingsAgents = await page.$$eval('.agent-card', (cards) => cards.map((c) => c.querySelector('h3').textContent + ': ' + c.querySelector('.badge').textContent));
   out.demoDefaults = await page.$$eval('.agent-card', (cards) => {
     const demo = cards.find((c) => c.querySelector('h3').textContent.startsWith('Demo'));
@@ -193,6 +207,10 @@ export default async function ({ page }) {
   out.vault = await page.$eval('.vault-list', (el) => el.textContent);
   out.vaultLeak = (await page.content()).includes('chiave-finta');
   // Aspetto: tema scuro scelto a mano, poi di nuovo automatico
+  await page.click('.settings-nav a[href="#/settings/generale"]');
+  await page.waitForSelector('.general-form input', { timeout: 5000 });
+  await shot('settings-general');
+  await runAxe('settings-general');
   await page.click('.settings-nav a[href="#/settings/aspetto"]');
   await page.waitForSelector('.choice input[value=dark]');
   await page.click('.choice input[value=dark]');
@@ -331,7 +349,7 @@ export default async function ({ page }) {
   out.mergeMessage = await page.$eval('.child-message', (e) => e.textContent);
   // Il capo ha ricevuto l'avviso automatico e ha "riassunto"
   await page.click('.child-origin a');
-  await page.waitForFunction(() => document.querySelector('.transcript')?.textContent.includes('Riassunto per l'utente'), { timeout: 20000 });
+  await page.waitForFunction(() => document.querySelector('.transcript')?.textContent.includes("Riassunto per l'utente"), { timeout: 20000 });
   out.leadSummary = await page.evaluate(() => [...document.querySelectorAll('.from-assistant')].pop()?.textContent.slice(0, 160));
   await shot('lead-done');
   await runAxe('lead-done');
@@ -361,7 +379,7 @@ export default async function ({ page }) {
   await shot('design-session');
   await runAxe('design-session');
   await page.goto(BASE + '#/', { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.welcome, .chat');
+  await page.waitForSelector('.dash, .chat');
   await new Promise((r) => setTimeout(r, 500));
   await page.waitForSelector('.sidebar .thread-row');
   out.designInChatList = await page.evaluate((id) => Boolean(document.querySelector('.sidebar [data-thread="' + id + '"]')), designId);
@@ -440,7 +458,7 @@ export default async function ({ page }) {
   // Terminale
   await page.setViewport({ width: 1366, height: 860 });
   await page.goto(BASE + '#/term', { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.welcome');
+  await page.waitForSelector('.dash');
   await page.click('.new-btn');
   await page.waitForSelector('dialog[open] input.mono-input');
   await page.$eval('dialog[open] input.mono-input', (el) => { el.value = ''; });

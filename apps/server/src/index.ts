@@ -35,6 +35,7 @@ import { registerVideo, videoMcpServer, videoPlugin } from './video.js';
 import { notebookPlugin, registerNotebook } from './notebook.js';
 import { McpStore, registerMcp } from './mcp.js';
 import { registerVoice } from './voice.js';
+import { Notes } from './notes.js';
 
 const settings = new Settings();
 const store = new ThreadStore(settings);
@@ -44,6 +45,9 @@ const lead = new LeadManager(store, settings);
 store.lead = lead;
 const limits = new Limits();
 store.limits = limits;
+const notes = new Notes(store, settings);
+store.notes = notes;
+notes.start();
 store.load();
 const terminals = new TerminalStore(() => settings.vaultEnv('terminals'));
 const app = new Hono<{ Bindings: HttpBindings }>();
@@ -384,7 +388,11 @@ app.get('/api/threads/:id/events', (c) => {
 
 // ── Impostazioni ─────────────────────────────────────────────────────────────
 app.get('/api/settings', async (c) =>
-  c.json({ general: settings.general(), agents: await settings.agents(c.req.query('refresh') === '1') }),
+  c.json({
+    general: settings.general(),
+    // quick=1: risposta immediata, senza aspettare i controlli di versione e login
+    agents: c.req.query('quick') === '1' ? await settings.agentsQuick() : await settings.agents(c.req.query('refresh') === '1'),
+  }),
 );
 
 app.get('/api/settings/agents/:id/usage', async (c) =>

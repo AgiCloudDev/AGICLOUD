@@ -4,7 +4,7 @@
 import { execFile } from 'node:child_process';
 import { chmodSync, existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import type * as acp from '@agentclientprotocol/sdk';
 import { AGENTS } from '@agicloud/bridge';
 import { config } from './config.js';
@@ -16,6 +16,8 @@ type ConfigValue = string | boolean;
 interface SettingsFile {
   projectRoots?: string[];
   idleMinutes?: number;
+  /** Note automatiche: cartelle attive, dove salvarle e da quando (le conversazioni piu' vecchie non si toccano) */
+  notes?: { projects: string[]; dir?: string; since: number };
   /** Modalita'/modello/... per le nuove conversazioni, per agente */
   agentDefaults: Record<string, Record<string, ConfigValue>>;
   /** Ultime opzioni viste per agente: servono a mostrare le scelte possibili */
@@ -136,6 +138,16 @@ export class Settings {
     return this.vault[name]?.value;
   }
 
+  /** Valori da togliere dai testi salvati (note automatiche) */
+  vaultSecrets(): string[] {
+    return [...Object.values(this.vault).map((e) => e.value), ...Object.values(this.secrets).flatMap((s) => Object.values(s))];
+  }
+
+  notes(): { projects: string[]; dir: string; since: number } {
+    const n = this.data.notes;
+    return { projects: n?.projects ?? [], dir: n?.dir || join(config.dataDir, 'notes'), since: n?.since ?? 0 };
+  }
+
   /** Elenco per la UI: mai il valore, solo le ultime 4 cifre per riconoscerla */
   vaultList() {
     return Object.entries(this.vault)
@@ -215,10 +227,11 @@ export class Settings {
   }
 
   general() {
-    return { projectRoots: config.projectRoots, idleMinutes: Math.round(config.idleMs / 60_000) };
+    return { projectRoots: config.projectRoots, idleMinutes: Math.round(config.idleMs / 60_000), notesProjects: this.notes().projects, notesDir: this.notes().dir };
   }
 
-  setGeneral(input: { projectRoots?: unknown; idleMinutes?: unknown }): void {
+  setGeneral(input: { projectRoots?: unknown; idleMinutes?: unknown; notesProjects?: unknown; notesDir?: unknown }): void {
+    const notes = this.parseNotes(input);
     if (input.projectRoots !== undefined) {
       if (!Array.isArray(input.projectRoots) || !input.projectRoots.every((p) => typeof p === 'string')) {
         throw new HttpError(400, 'projectRoots deve essere un elenco di percorsi');
@@ -238,28 +251,44 @@ export class Settings {
       config.idleMs = m * 60_000;
       this.data.idleMinutes = m;
     }
+    if (notes) this.data.notes = notes;
     this.save();
   }
 
   /** Stato di ogni agente: installato, versione, login. Controlli lenti: risultato in cache 1 minuto */
   async agents(force = false) {
+    return this.describeAgents(async (id) => {
+      let status = this.statusCache.get(id);
+      if (force || !status || Date.now() - status.at > 60_000) {
+        status = { at: Date.now(), value: await this.probe(id) };
+        this.statusCache.set(id, status);
+      }
+      return status.value;
+    });
+  }
+
+  /** Come agents(), ma senza aspettare i controlli: ultimo stato noto, oppure checking = true */
+  async agentsQuick() {
+    return this.describeAgents(
+      async (id) =>
+        this.statusCache.get(id)?.value ?? { installed: true, version: null, login: { state: 'unknown' as const, detail: '' }, checking: true },
+    );
+  }
+
+  private async describeAgents(statusOf: (id: string) => Promise<{ installed: boolean; version: string | null; login: LoginStatus; checking?: boolean }>) {
     const list = [
       ...Object.values(AGENTS).map((a) => ({ id: a.id, label: a.label, note: a.note, chat: true })),
       ...TOOLS.map((t) => ({ ...t, chat: false })),
     ];
     return Promise.all(
       list.map(async (a) => {
-        let status = this.statusCache.get(a.id);
-        if (force || !status || Date.now() - status.at > 60_000) {
-          status = { at: Date.now(), value: await this.probe(a.id) };
-          this.statusCache.set(a.id, status);
-        }
+        const status = await statusOf(a.id);
         return {
           id: a.id,
           label: a.label,
           note: a.note,
           chat: a.chat,
-          ...status.value,
+          ...status,
           loginCommand: LOGIN_COMMANDS[a.id] ?? null,
           installCommand: INSTALL_COMMANDS[a.id] ?? null,
           guidedLogin: a.id in GUIDED_LOGINS,
@@ -269,6 +298,38 @@ export class Settings {
         };
       }),
     );
+  }
+
+  private parseNotes(input: { notesProjects?: unknown; notesDir?: unknown }): SettingsFile['notes'] {
+    if (input.notesProjects === undefined && input.notesDir === undefined) return undefined;
+    const now = this.notes();
+    let projects = now.projects;
+    if (input.notesProjects !== undefined) {
+      if (!Array.isArray(input.notesProjects) || !input.notesProjects.every((p) => typeof p === 'string')) {
+        throw new HttpError(400, 'notesProjects deve essere un elenco di percorsi');
+      }
+      // Percorso reale: e' quello salvato nelle conversazioni
+      projects = [
+        ...new Set(
+          input.notesProjects
+            .map((p) => p.trim())
+            .filter(Boolean)
+            .map((p) => {
+              if (!isAbsolute(p)) throw new HttpError(400, `Percorso non assoluto: ${p}`);
+              if (!existsSync(p)) throw new HttpError(400, `Cartella inesistente: ${p}`);
+              return realpathSync(p);
+            }),
+        ),
+      ];
+    }
+    let dir = this.data.notes?.dir;
+    if (typeof input.notesDir === 'string') {
+      dir = input.notesDir.trim() || undefined;
+      if (dir && !isAbsolute(dir)) throw new HttpError(400, `Percorso non assoluto: ${dir}`);
+    }
+    // Appena attivate valgono da adesso: nessuna conversazione vecchia viene mandata al modello
+    const since = projects.some((p) => !now.projects.includes(p)) ? Date.now() : now.since;
+    return { projects, dir, since };
   }
 
   private applyRoots(roots: string[]): void {

@@ -29,6 +29,8 @@ import type { Notice } from './push.js';
 import type { WorktreeInfo } from './worktrees.js';
 import type { LeadManager } from './lead.js';
 import type { Limits } from './handover.js';
+import { forgetSession } from './agent-history.js';
+import type { Notes } from './notes.js';
 import { user } from './user.js';
 
 export { HttpError } from './errors.js';
@@ -47,6 +49,10 @@ interface ThreadMeta {
   updatedAt: number;
   /** Sessione ACP da riprendere */
   acpSessionId?: string;
+  /** Sessioni precedenti della stessa conversazione: da cancellare con lei */
+  oldSessionIds?: string[];
+  /** Nota automatica: aggiornata fino a questo momento (updatedAt) */
+  noteAt?: number;
   /** Scelte dell'utente (modalita', modello...), riapplicate quando l'agente riparte */
   config: Record<string, ConfigValue>;
   /** Ultime opzioni note, per mostrarle anche ad agente spento */
@@ -109,6 +115,10 @@ export class Thread {
   private readonly openPermissions = new Map<string, { title: string; options: { optionId: string; name: string; kind: string }[] }>();
   /** Un turno e' in preparazione o in corso */
   private busy = false;
+  /** L'agente e' ripartito senza memoria: il prossimo messaggio porta la nota della conversazione */
+  private lostContext = false;
+  /** Eliminata: un turno che si chiude in ritardo non deve riscrivere i file */
+  private deleted = false;
 
   constructor(
     readonly meta: ThreadMeta,
@@ -163,6 +173,11 @@ export class Thread {
     if (this.status === 'error' || this.status === 'auth_required' || this.meta.lastOutcome === 'error') return 'error';
     if (this.meta.lastOutcome === 'done') return 'done';
     return 'idle';
+  }
+
+  /** Nessun turno in corso o in coda */
+  get resting(): boolean {
+    return !this.busy && !this.queue.length && this.status !== 'starting' && this.status !== 'running';
   }
 
   /** Comando shell per riprendere la stessa sessione dell'agente nel terminale interattivo */
@@ -324,7 +339,13 @@ export class Thread {
       if (!opts.auto && !this.events.some((e) => e.type === EventType.RUN_STARTED)) {
         const note = vaultNote(Object.keys(this.store.settings.agentEnv(this.meta.agentId)));
         if (note) agentPrompt = `${note}\n\n---\n\n${agentPrompt}`;
+        const context = this.store.notes?.contextFor(this);
+        if (context) agentPrompt = `${context}\n\n---\n\n${agentPrompt}`;
+      } else if (this.lostContext) {
+        const own = this.store.notes?.ownContext(this);
+        if (own) agentPrompt = `${own}\n\n---\n\n${agentPrompt}`;
       }
+      this.lostContext = false;
       // Capo non Claude: le istruzioni del server MCP potrebbero non essere lette, vanno nel primo messaggio
       if (this.meta.lead && this.meta.agentId !== 'claude' && this.store.lead && !this.events.some((e) => e.type === EventType.RUN_STARTED)) {
         agentPrompt = `[Istruzioni di AgiCloud per il capo]\n${await this.store.lead.instructions(this)}\n\nGli strumenti del capo sono nel server MCP "agicloud" (delega, stato_thread, leggi_thread, scrivi_thread).\n\n---\n\n${agentPrompt}`;
@@ -485,12 +506,24 @@ export class Thread {
 
   async destroy(): Promise<void> {
     this.clearIdle();
-    await this.session?.close();
+    const session = this.session;
     this.session = null;
+    await session?.close();
+    await session?.exited();
+    // Prima la copia dell'agente: se non si riesce, la conversazione resta in lista e si puo' riprovare
+    const sessions = [this.meta.acpSessionId, ...(this.meta.oldSessionIds ?? [])].filter((id) => id !== undefined);
+    const forget = async () => {
+      for (const id of sessions) await forgetSession(this.meta.agentId, id);
+    };
+    await forget();
+    this.deleted = true;
     this.listeners.clear();
     await new Promise<void>((r) => (this.log ? this.log.end(r) : r()));
+    this.store.notes?.remove(this);
     rmSync(this.eventsFile(), { force: true });
     rmSync(this.metaFile(), { force: true });
+    // Secondo passaggio: un sotto-processo dell'agente puo' aver scritto ancora qualcosa mentre si chiudeva
+    if (session) setTimeout(() => void forget().catch((err) => console.error(`[elimina] ${this.id}:`, err)), 10_000).unref();
   }
 
   async shutdown(): Promise<void> {
@@ -562,6 +595,8 @@ export class Thread {
       const res = await session.start();
       this.session = session;
       const resumed = this.meta.acpSessionId;
+      if (resumed && resumed !== res.sessionId) this.meta.oldSessionIds = [...(this.meta.oldSessionIds ?? []), resumed];
+      this.lostContext = Boolean(resumed) && res.origin === 'new';
       this.meta.acpSessionId = res.sessionId;
       this.meta.configOptions = res.configOptions;
       this.store.settings.rememberOptions(this.meta.agentId, res.configOptions);
@@ -637,7 +672,7 @@ export class Thread {
   }
 
   private emit(event: BaseEvent): void {
-    if (this.events.length >= MAX_EVENTS) return;
+    if (this.deleted || this.events.length >= MAX_EVENTS) return;
     this.events.push(event);
     this.log ??= createWriteStream(this.eventsFile(), { flags: 'a' });
     this.log.write(JSON.stringify(event) + '\n');
@@ -646,6 +681,7 @@ export class Thread {
   }
 
   saveMeta(): void {
+    if (this.deleted) return;
     const tmp = this.metaFile() + '.tmp';
     writeFileSync(tmp, JSON.stringify(this.meta));
     renameSync(tmp, this.metaFile());
@@ -674,7 +710,14 @@ export class ThreadStore {
   /** Strumenti dei plugin preautorizzati per Claude: impostato dal server */
   extraAllowedTools?: () => string[];
 
+  /** Note automatiche dei progetti: impostato dal server */
+  notes?: Notes;
+
   constructor(readonly settings: Settings) {}
+
+  all(): Thread[] {
+    return [...this.threads.values()];
+  }
 
   /** Ricarica le conversazioni salvate (agenti spenti: ripartono al primo messaggio) */
   load(): void {
@@ -786,8 +829,12 @@ export class ThreadStore {
 
   async remove(id: string): Promise<void> {
     const t = this.get(id);
+    try {
+      await t.destroy();
+    } catch (err) {
+      throw new HttpError(500, `Conversazione non eliminata: la copia tenuta dall'agente e' ancora sul disco (${err instanceof Error ? err.message : err})`);
+    }
     this.threads.delete(id);
-    await t.destroy();
   }
 
   async shutdown(): Promise<void> {

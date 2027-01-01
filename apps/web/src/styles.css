@@ -308,6 +308,10 @@ label {
   grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
+/* display: grid annullerebbe l'attributo hidden (archiviate chiuse) */
+.threads[hidden] {
+  display: none;
+}
 .section-btn,
 .thread-btn {
   display: flex;
@@ -1677,6 +1681,13 @@ legend {
   align-content: start;
   gap: 10px;
   min-width: 0;
+}
+.dash-recent-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 .dash-actions {
   display: flex;

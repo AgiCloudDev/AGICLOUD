@@ -1,4 +1,4 @@
-export { AGENTS, getAgent, type AgentSpec } from './agents.js';
+export { AGENTS, getAgent, opencodeBin, type AgentSpec } from './agents.js';
 export {
   AgentSession,
   AuthRequiredError,

@@ -52,6 +52,8 @@ export default {
   navSezioni: "Sekce",
   navPrincipale: "Navigace",
   dashboardRecenti: "Nedávné konverzace",
+  mostraTutte: "Zobrazit vše ({n})",
+  mostraMeno: "Zobrazit méně",
   dashboardPrompt: "Hotové prompty",
   dashboardAvvia: "Spustit",
   starterFunzionalita: "Nová funkce",

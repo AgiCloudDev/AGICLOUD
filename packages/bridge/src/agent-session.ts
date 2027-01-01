@@ -273,6 +273,19 @@ export class AgentSession {
     }
   }
 
+  /** Dopo close(): aspetta che il processo sia davvero terminato (chi esce puo' ancora scrivere i suoi file) */
+  async exited(maxMs = 4000): Promise<void> {
+    const proc = this.proc;
+    if (!proc || proc.exitCode !== null || proc.signalCode !== null) return;
+    await new Promise<void>((res) => {
+      const timer = setTimeout(res, maxMs);
+      proc.once('exit', () => {
+        clearTimeout(timer);
+        res();
+      });
+    });
+  }
+
   private onUpdate(params: acp.SessionNotification): void {
     if (this.replaying || params.sessionId !== this._sessionId) return;
     const update = params.update;

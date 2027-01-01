@@ -52,6 +52,8 @@ export default {
   navSezioni: 'Sezioni',
   navPrincipale: 'Navigazione',
   dashboardRecenti: 'Conversazioni recenti',
+  mostraTutte: 'Mostra tutte ({n})',
+  mostraMeno: 'Mostra meno',
   dashboardPrompt: 'Prompt pronti',
   dashboardAvvia: 'Avvia',
   starterFunzionalita: 'Nuova funzionalità',

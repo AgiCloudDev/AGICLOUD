@@ -52,6 +52,8 @@ export default {
   navSezioni: "Разделы",
   navPrincipale: "Навигация",
   dashboardRecenti: "Недавние диалоги",
+  mostraTutte: "Показать все ({n})",
+  mostraMeno: "Показать меньше",
   dashboardPrompt: "Готовые промпты",
   dashboardAvvia: "Запустить",
   starterFunzionalita: "Новая функция",

@@ -13,7 +13,7 @@ const TOOLS = [
   {
     name: 'delega',
     description:
-      `Propone ${user.a} di affidare un compito a un altro agente, in un thread separato. ${user.Name} deve approvare: lo strumento aspetta la risposta. ` +
+      `Propone ${user.a} di affidare un compito a un altro agente, in un thread separato. Usalo di tua iniziativa, senza aspettare che venga chiesto, per ogni parte separabile di un lavoro non banale. ${user.Name} deve approvare: lo strumento aspetta la risposta. ` +
       'Se approva, il thread parte subito in una copia separata del progetto (git worktree) e tu ricevi l\'id; quando il thread finisce AgiCloud ti avvisa con un messaggio. ' +
       'Il compito deve essere autonomo e completo: l\'altro agente NON vede questa conversazione.',
     inputSchema: {
